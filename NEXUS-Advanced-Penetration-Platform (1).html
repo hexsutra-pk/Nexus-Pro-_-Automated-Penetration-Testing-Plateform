@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS | Advanced Penetration Platform</title>
+    <style>
+        :root {
+            --bg-dark: #050508;
+            --panel-bg: #0f0f16;
+            --text-main: #d0d0d0;
+            --accent-cyan: #00ff9d;
+            --accent-red: #ff3860;
+            --accent-blue: #00b4d8;
+            --border: #2a2a35;
+            --font-mono: 'Consolas', 'Monaco', monospace;
+            --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-ui);
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            overflow: hidden; /* Body stays fixed, internal panels scroll */
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 240px;
+            background: #0a0a10;
+            border-right: 1px solid var(--border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+        }
+
+        .brand {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: var(--accent-cyan);
+            letter-spacing: 1px;
+            margin-bottom: 40px;
+            text-shadow: 0 0 10px rgba(0, 255, 157, 0.4);
+        }
+
+        .nav-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            opacity: 0.6;
+            transition: 0.2s;
+            user-select: none;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background: #1a1a25;
+            opacity: 1;
+            color: var(--accent-cyan);
+            border-left: 3px solid var(--accent-cyan);
+        }
+
+        /* Main Layout */
+        .main-container {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            gap: 20px;
+            overflow-y: auto; /* Allows main area to scroll if needed */
+        }
+
+        /* Header / Target Input */
+        .header-bar {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            background: var(--panel-bg);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 5;
+        }
+
+        input[type="text"] {
+            flex-grow: 1;
+            background: #000;
+            border: 1px solid var(--border);
+            color: var(--accent-cyan);
+            padding: 12px;
+            border-radius: 4px;
+            font-family: var(--font-mono);
+        }
+
+        select {
+            background: #000;
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 12px;
+            border-radius: 4px;
+            font-family: var(--font-mono);
+        }
+
+        button.btn-primary {
+            background: var(--accent-cyan);
+            color: #000;
+            border: none;
+            padding: 0 25px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        button.btn-primary:hover:not(:disabled) {
+            background: #fff;
+            box-shadow: 0 0 15px var(--accent-cyan);
+        }
+
+        button.btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Grid System */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            min-height: 500px; /* Ensures space for content */
+        }
+
+        .card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            height: 100%; /* Fill available height */
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .card-title {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            color: var(--accent-blue);
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        /* Terminal/Log Window with SCROLLING */
+        .terminal-window {
+            flex-grow: 1;
+            background: #000;
+            border: 1px solid #333;
+            padding: 10px;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            overflow-y: auto; /* Key fix: allows scrolling */
+            color: #888;
+            min-height: 200px;
+            max-height: 400px;
+        }
+
+        .log-entry { margin-bottom: 4px; word-break: break-all; }
+        .log-entry.info { color: var(--accent-blue); }
+        .log-entry.warn { color: #ffd700; }
+        .log-entry.crit { color: var(--accent-red); }
+        .log-entry.success { color: var(--accent-cyan); }
+
+        /* Vulnerability Table */
+        .vuln-table-wrapper {
+            flex-grow: 1;
+            overflow-y: auto; /* Scrollable table */
+        }
+        
+        .vuln-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        .vuln-table th {
+            text-align: left;
+            color: #666;
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+            font-weight: normal;
+            position: sticky;
+            top: 0;
+            background: var(--panel-bg);
+        }
+
+        .vuln-row { cursor: pointer; transition: 0.2s; }
+        .vuln-row:hover { background: #1a1a25; }
+        .vuln-row.selected { background: rgba(0, 255, 157, 0.1); border-left: 2px solid var(--accent-cyan); }
+
+        .severity-badge {
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+        .sev-high { background: rgba(255, 56, 96, 0.2); color: var(--accent-red); }
+        .sev-med { background: rgba(255, 215, 0, 0.2); color: #ffd700; }
+
+        /* Exploit Module */
+        .exploit-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            height: 100%;
+        }
+
+        .btn-exploit {
+            background: var(--accent-red);
+            color: white;
+            border: none;
+            padding: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 4px;
+            text-transform: uppercase;
+            transition: 0.2s;
+        }
+
+        .btn-exploit:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn-exploit.active { animation: pulse 2s infinite; }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 56, 96, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 56, 96, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 56, 96, 0); }
+        }
+
+        /* Progress Bars */
+        .progress-container {
+            width: 100%;
+            height: 4px;
+            background: #222;
+            margin-top: 5px;
+            display: none;
+        }
+        .progress-bar {
+            height: 100%;
+            background: var(--accent-cyan);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        /* Hidden Sections Logic */
+        .section-view {
+            display: none;
+        }
+        .section-view.active {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Report Styles */
+        .report-card {
+            background: #111;
+            border: 1px dashed #444;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+        .report-header { color: var(--accent-cyan); font-weight: bold; margin-bottom: 5px; }
+        .report-meta { font-size: 0.8rem; color: #666; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="brand">NEXUS // PRO</div>
+        <div class="nav-item active" onclick="switchView('dashboard')">Dashboard</div>
+        <div class="nav-item" onclick="switchView('scanners')">Scanners</div>
+        <div class="nav-item" onclick="switchView('apk-lab')">APK Lab</div>
+        <div class="nav-item" onclick="switchView('reports')">Reports</div>
+
+        <div style="margin-top: auto; font-size: 0.8rem; color: #444;">
+            v3.0.1 (Build 2026)
+        </div>
+    </div>
+
+    <!-- Main Area -->
+    <div class="main-container">
+
+        <!-- Dashboard View -->
+        <div id="view-dashboard" class="section-view active">
+            <!-- Top Bar -->
+            <div class="header-bar">
+                <input type="text" id="target-input" placeholder="Enter Target IP or Domain (e.g., 192.168.1.50)">
+                <select id="scan-mode">
+                    <option value="web">Web Scan</option>
+                    <option value="apk">Android APK</option>
+                    <option value="deep">Deep Packet</option>
+                </select>
+                <button class="btn-primary" id="start-btn" onclick="initiateScan()">INITIALIZE SCAN</button>
+            </div>
+
+            <!-- Dashboard Grid -->
+            <div class="dashboard-grid">
+
+                <!-- Left Column: Activity & Findings -->
+                <div style="display:flex; flex-direction:column; gap:20px;">
+
+                    <!-- Live Activity Card -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Live Engine Activity</span>
+                            <span id="engine-status" style="color:#666; font-size:0.8rem;">IDLE</span>
+                        </div>
+                        <div class="terminal-window" id="live-log">
+                            <div class="log-entry info">[SYSTEM] NEXUS Core initialized.</div>
+                            <div class="log-entry info">[SYSTEM] Waiting for target...</div>
+                        </div>
+                        <div class="progress-container" id="progress-container">
+                            <div class="progress-bar" id="progress-bar"></div>
+                        </div>
+                    </div>
+
+                    <!-- Vulnerabilities Card -->
+                    <div class="card" style="flex-grow: 1;">
+                        <div class="card-header">
+                            <span class="card-title">Identified Vulnerabilities</span>
+                            <span id="vuln-count" style="color:#666; font-size:0.8rem;">0 Found</span>
+                        </div>
+                        <div class="vuln-table-wrapper">
+                            <table class="vuln-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Name</th>
+                                        <th>Severity</th>
+                                        <th>Endpoint</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="vuln-body">
+                                    <!-- Rows injected via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Tools & Exploits -->
+                <div style="display:flex; flex-direction:column; gap:20px;">
+
+                    <!-- Exploit Module -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Exploitation Module</span>
+                        </div>
+                        <div class="exploit-panel">
+                            <div style="font-size:0.8rem; color:#666; margin-bottom:5px;">Target Selected:</div>
+                            <div id="selected-vuln-name" style="color:var(--accent-cyan); font-family:var(--font-mono); min-height:1.2em; font-size:0.9rem;">None</div>
+
+                            <div style="margin-top:10px;">
+                                <label style="font-size:0.8rem; color:#666;">Payload Configuration</label>
+                                <select id="payload-select" style="width:100%; background:#000; border:1px solid #333; color:#ccc; padding:8px; margin-top:5px; font-family:var(--font-mono);">
+                                    <option>Meterpreter Reverse TCP</option>
+                                    <option>SQL Injection (Union)</option>
+                                    <option>Cross-Site Scripting (Reflected)</option>
+                                    <option>Privilege Escalation (Linux)</option>
+                                    <option>APK Root Hook</option>
+                                </select>
+                            </div>
+
+                            <button class="btn-exploit" id="exploit-btn" disabled onclick="runExploit()">EXECUTE EXPLOIT</button>
+                            
+                            <!-- New Scrolling Exploit Log -->
+                            <div class="terminal-window" id="exploit-log" style="min-height: 100px; max-height: 200px; margin-top: 10px;">
+                                <div class="log-entry info">[MODULE] Awaiting payload execution...</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Stats -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">System Resources</span>
+                        </div>
+                        <div style="font-size:0.85rem; margin-bottom:10px;">
+                            CPU Load: <span id="cpu-load">12%</span>
+                            <div class="progress-container" style="display:block"><div class="progress-bar" id="cpu-bar" style="width:12%; background:var(--accent-blue);"></div></div>
+                        </div>
+                        <div style="font-size:0.85rem; margin-bottom:10px;">
+                            Memory: <span id="mem-load">45%</span>
+                            <div class="progress-container" style="display:block"><div class="progress-bar" id="mem-bar" style="width:45%; background:var(--accent-blue);"></div></div>
+                        </div>
+                        <div style="font-size:0.85rem;">
+                            Network I/O: <span id="net-load">0 KB/s</span>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Scanners View -->
+        <div id="view-scanners" class="section-view">
+            <div class="header-bar" style="position:relative; top:0;">
+                <h2 style="margin:0; color:var(--accent-cyan);">Network Scanners</h2>
+            </div>
+            <div class="dashboard-grid">
+                <div class="card">
+                    <div class="card-header"><span class="card-title">Active Scanner Modules</span></div>
+                    <div style="padding:10px; font-family:var(--font-mono); font-size:0.9rem;">
+                        <div style="padding:10px; border-bottom:1px solid #222; display:flex; justify-content:space-between;">
+                            <span>Nmap SYN Scan</span> <span style="color:var(--accent-cyan);">Ready</span>
+                        </div>
+                        <div style="padding:10px; border-bottom:1px solid #222; display:flex; justify-content:space-between;">
+                            <span>Wappalyzer Fingerprint</span> <span style="color:var(--accent-cyan);">Ready</span>
+                        </div>
+                        <div style="padding:10px; border-bottom:1px solid #222; display:flex; justify-content:space-between;">
+                            <span>DirBuster Bruteforce</span> <span style="color:#ffd700;">Idle</span>
+                        </div>
+                        <div style="padding:10px; display:flex; justify-content:space-between;">
+                            <span>Metasploit Framework</span> <span style="color:var(--accent-cyan);">Connected</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><span class="card-title">Scanner Config</span></div>
+                    <div style="padding:10px;">
+                        <label style="font-size:0.8rem; color:#666;">Port Range</label>
+                        <input type="text" value="1-65535" style="width:100%; margin-bottom:10px; background:#000; border:1px solid #333; color:#fff; padding:5px;">
+                        <button class="btn-primary" style="width:100%;">Start Global Scan</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- APK Lab View -->
+        <div id="view-apk-lab" class="section-view">
+             <div class="header-bar" style="position:relative; top:0;">
+                <h2 style="margin:0; color:var(--accent-cyan);">Android APK Lab</h2>
+            </div>
+            <div class="dashboard-grid">
+                <div class="card">
+                    <div class="card-header"><span class="card-title">Loaded APKs</span></div>
+                    <div style="padding:10px; font-family:var(--font-mono);">
+                        <div style="padding:10px; background:#111; margin-bottom:5px; border-left:3px solid var(--accent-cyan);">
+                            com.example.malware.apk <br><span style="font-size:0.7rem; color:#666;">Size: 14MB | Hash: a1b2c3d4</span>
+                        </div>
+                         <div style="padding:10px; background:#111; border-left:3px solid #444;">
+                            com.secure.banking.apk <br><span style="font-size:0.7rem; color:#666;">Size: 8MB | Hash: e5f6g7h8</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                     <div class="card-header"><span class="card-title">Deobfuscator</span></div>
+                     <div style="padding:10px;">
+                         <textarea style="width:100%; height:100px; background:#000; border:1px solid #333; color:#aaa; padding:5px;" placeholder="Paste base64 or dex output here..."></textarea>
+                         <button class="btn-primary" style="width:100%; margin-top:10px;">Decompile</button>
+                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reports View -->
+        <div id="view-reports" class="section-view">
+             <div class="header-bar" style="position:relative; top:0;">
+                <h2 style="margin:0; color:var(--accent-cyan);">Mission Reports</h2>
+            </div>
+            <div style="max-width: 800px;">
+                <div class="report-card">
+                    <div class="report-header">Target: 192.168.1.50 (Web)</div>
+                    <div class="report-meta">Date: Dec 20, 2026 | Status: Complete</div>
+                    <p style="margin-top:10px; font-size:0.9rem;">Found 2 Critical vulnerabilities. SQL Injection confirmed on login page. Admin shell accessed.</p>
+                    <button class="btn-primary" style="margin-top:10px; padding: 5px 15px; font-size:0.8rem;">Download PDF</button>
+                </div>
+                <div class="report-card">
+                    <div class="report-header">Target: BankApp_v2.apk</div>
+                    <div class="report-meta">Date: Dec 19, 2026 | Status: Pending Review</div>
+                    <p style="margin-top:10px; font-size:0.9rem;">Hardcoded API keys found in BuildConfig. SSL Pinning bypassed successfully.</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+<script>
+    // --- Navigation Logic ---
+    function switchView(viewName) {
+        // Hide all views
+        document.querySelectorAll('.section-view').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        
+        // Show selected view
+        const targetId = 'view-' + viewName;
+        const targetEl = document.getElementById(targetId);
+        if(targetEl) targetEl.classList.add('active');
+
+        // Update sidebar state
+        const navItems = document.querySelectorAll('.nav-item');
+        const map = { 'dashboard': 0, 'scanners': 1, 'apk-lab': 2, 'reports': 3 };
+        if(map[viewName] !== undefined) navItems[map[viewName]].classList.add('active');
+    }
+
+    // State Management
+    let scanData = [];
+    let selectedVulnId = null;
+    let isScanning = false;
+
+    // DOM Elements
+    const logConsole = document.getElementById('live-log');
+    const exploitLogConsole = document.getElementById('exploit-log');
+    const vulnBody = document.getElementById('vuln-body');
+    const startBtn = document.getElementById('start-btn');
+    const exploitBtn = document.getElementById('exploit-btn');
+    const engineStatus = document.getElementById('engine-status');
+    const targetInput = document.getElementById('target-input');
+    const scanModeSelect = document.getElementById('scan-mode');
+    const progressBar = document.getElementById('progress-bar');
+    const progressContainer = document.getElementById('progress-container');
+
+    // Logging Helper
+    function log(msg, type='info', element=null) {
+        const console = element || logConsole;
+        const div = document.createElement('div');
+        div.className = `log-entry ${type}`;
+        const time = new Date().toLocaleTimeString();
+        div.innerHTML = `<span style="opacity:0.5">[${time}]</span> ${msg}`;
+        console.appendChild(div);
+        console.scrollTop = console.scrollHeight;
+    }
+
+    // Update UI Helpers
+    function updateEngineState(state) {
+        if(state === 'scanning') {
+            engineStatus.innerText = "SCANNING...";
+            engineStatus.style.color = "#ffd700";
+            startBtn.disabled = true;
+            startBtn.innerText = "SCANNING...";
+            progressContainer.style.display = 'block';
+        } else if (state === 'idle') {
+            engineStatus.innerText = "IDLE";
+            engineStatus.style.color = "#666";
+            startBtn.disabled = false;
+            startBtn.innerText = "INITIALIZE SCAN";
+            progressContainer.style.display = 'none';
+            progressBar.style.width = '0%';
+        }
+    }
+
+    // --- Core Logic ---
+
+    async function initiateScan() {
+        const target = targetInput.value || "127.0.0.1";
+        const mode = scanModeSelect.value;
+
+        updateEngineState('scanning');
+        scanData = [];
+        vulnBody.innerHTML = '';
+        log(`Target acquired: ${target}`, 'success');
+
+        if(mode === 'apk') {
+            await runApkSimulation(target);
+        } else {
+            await runWebSimulation(target);
+        }
+
+        updateEngineState('idle');
+        log("Scan cycle complete.", "success");
+    }
+
+    async function runWebSimulation(target) {
+        log("Starting Nmap SYN Scan...", "info");
+        updateProgress(10);
+        await wait(800);
+        log("Port 80 (HTTP): OPEN", "warn");
+        log("Port 443 (HTTPS): OPEN", "warn");
+
+        updateProgress(30);
+        log("Running Wappalyzer...", "info");
+        await wait(1000);
+        log("Detected CMS: WordPress 5.8", "warn");
+
+        updateProgress(60);
+        log("Injecting SQL payloads...", "info");
+        await wait(1200);
+
+        addVuln("VULN-WEB-01", "SQL Injection in Login", "HIGH", "/api/login", "GET");
+
+        updateProgress(100);
+    }
+
+    async function runApkSimulation(filename) {
+        log(`Loading APK: ${filename}...`, "info");
+        updateProgress(10);
+        await wait(600);
+        log("Decompiling classes.dex...", "info");
+        
+        updateProgress(50);
+        log("Analyzing Permissions...", "warn");
+        await wait(600);
+        log("[!] Permission: READ_CONTACTS detected", "warn");
+
+        updateProgress(80);
+        log("Scanning for secrets...", "info");
+        await wait(1000);
+
+        addVuln("VULN-APK-01", "Hardcoded API Key", "HIGH", "com.app.BuildConfig", "String");
+        
+        updateProgress(100);
+    }
+
+    function addVuln(id, name, severity, endpoint, payload) {
+        scanData.push({ id, name, severity, endpoint, payload });
+
+        const row = document.createElement('tr');
+        row.className = 'vuln-row';
+        row.onclick = () => selectVuln(id, row);
+
+        const sevClass = severity === 'HIGH' ? 'sev-high' : 'sev-med';
+
+        row.innerHTML = `
+            <td>${id}</td>
+            <td>${name}</td>
+            <td><span class="severity-badge ${sevClass}">${severity}</span></td>
+            <td>${endpoint}</td>
+        `;
+        vulnBody.appendChild(row);
+
+        document.getElementById('vuln-count').innerText = `${scanData.length} Found`;
+    }
+
+    function selectVuln(id, rowElement) {
+        document.querySelectorAll('.vuln-row').forEach(r => r.classList.remove('selected'));
+        rowElement.classList.add('selected');
+        const vuln = scanData.find(v => v.id === id);
+        selectedVulnId = id;
+
+        document.getElementById('selected-vuln-name').innerText = `[${vuln.severity}] ${vuln.name} @ ${vuln.endpoint}`;
+        exploitBtn.disabled = false;
+        exploitBtn.classList.add('active');
+    }
+
+    async function runExploit() {
+        if(!selectedVulnId) return;
+        const vuln = scanData.find(v => v.id === selectedVulnId);
+
+        exploitBtn.disabled = true;
+        exploitBtn.innerText = "EXECUTING PAYLOAD...";
+        exploitBtn.classList.remove('active');
+
+        // Clear previous exploit log
+        exploitLogConsole.innerHTML = ""; 
+        
+        log(`Injecting payload into ${vuln.endpoint}...`, "crit", exploitLogConsole);
+        await wait(1000);
+        log("Response: 200 OK - Content-Type: application/json", "info", exploitLogConsole);
+        log("Extracting database schema...", "warn", exploitLogConsole);
+        await wait(800);
+        log("Table 'users' dumped successfully.", "success", exploitLogConsole);
+
+        if(vuln.name.includes("SQL")) {
+             log("Root access granted to backend server.", "success", exploitLogConsole);
+             log("Session established: shell@db-server:~#", "success", exploitLogConsole);
+        } else {
+             log("Cookie jar captured: admin_session_id=12345", "warn", exploitLogConsole);
+        }
+
+        exploitBtn.innerText = "EXPLOITED";
+        exploitBtn.style.background = "#00ff9d";
+        exploitBtn.style.color = "#000";
+    }
+
+    function updateProgress(percent) {
+        progressBar.style.width = percent + '%';
+    }
+
+    function wait(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // Initial setup
+    engineStatus.style.color = "#666";
+</script>
+
+</body>
+</html>
